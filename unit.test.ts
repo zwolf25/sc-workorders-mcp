@@ -228,4 +228,30 @@ assert.deepStrictEqual([metric.ms, metric.apiCalls, metric.error], [12, 3, false
 assert.strictEqual(toolMetric("t", 1, 0, undefined, true).bytes, 0, "a failed call (no result) records 0 bytes");
 console.log("PASS: toolMetric");
 
+// Strict inputs: a misspelled filter must be rejected, not silently dropped (broader results).
+{
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { StdioClientTransport } = await import("@modelcontextprotocol/sdk/client/stdio.js");
+  const client = new Client({ name: "unit", version: "0" });
+  await client.connect(
+    new StdioClientTransport({
+      command: "node",
+      args: ["dist/src/index.js"],
+      env: { ...process.env, SC_CLIENT_ID: "x", SC_CLIENT_SECRET: "x", SC_USERNAME: "x", SC_PASSWORD: "x" } as Record<
+        string,
+        string
+      >,
+    }),
+  );
+  for (const [name, args] of [
+    ["search_work_orders", { location_id: 1 }],
+    ["count_work_orders", { groupBy: "status", location_id: 1 }],
+  ] as const) {
+    const r = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] };
+    assert.ok(r.isError && /Unrecognized key/.test(r.content[0].text), `${name} rejects an unknown filter`);
+  }
+  await client.close();
+  console.log("PASS: strict inputs");
+}
+
 console.log("\nAll unit checks passed.");

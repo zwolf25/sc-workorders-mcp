@@ -140,7 +140,7 @@ Returns: { count: number, totalCount: number, hasMore: boolean, workOrders: [{ i
 totalCount is the total number of matching work orders (not just this page); hasMore is true if offset+count < totalCount. Use offset to page through results beyond the first maxResults.
 
 For "how many" questions set countOnly: true — returns just { totalCount } (cheaper, no work orders).`,
-    inputSchema: SearchInputSchema.shape,
+    inputSchema: SearchInputSchema,
     outputSchema: SearchOutputSchema.shape,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
@@ -196,7 +196,7 @@ server.registerTool(
 Returns: { totalCount, groups: [{ value, count }] (largest first), other, truncated }. "other" is any matches not in groups (null values, or cut off by the request budget or throttling — truncated is then true).
 
 Costs roughly 2 API requests per distinct status/category value and 1 per trade, and the API throttles hard (~20 requests/min in practice), so grouping by trade over the whole dataset comes back truncated — narrow with filters, and don't call it repeatedly. If throttled, it returns the partial counts with truncated: true. For a single total with no breakdown use search_work_orders with countOnly.`,
-    inputSchema: CountInputSchema.shape,
+    inputSchema: CountInputSchema,
     outputSchema: GroupCountsSchema.shape,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
@@ -221,7 +221,7 @@ server.registerTool(
 Returns: { id, status: {primary, extended}, trade, tradeId, locationId, locationName, priority, priorityId, category, categoryId, description, createdDate, scheduledDate, completedDate, provider: {id, name, contactName, phone, email} | null, invoice: {id, number, status, total, balance, invoiceDate, paidDate} | null }
 
 For the work order's note history, use get_work_order_notes separately — notes aren't included here.`,
-    inputSchema: GetInputSchema.shape,
+    inputSchema: GetInputSchema,
     outputSchema: CompactWorkOrderSchema.shape,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
@@ -242,7 +242,7 @@ server.registerTool(
     description: `Fetch the note history for a ServiceChannel work order by ID — e.g. dispatch/reassignment notes, technician check-in/out messages, system events. Read-only.
 
 Returns: { count: number, notes: [{ id, number, text, createdBy, createdDate }] }, oldest first.`,
-    inputSchema: GetInputSchema.shape,
+    inputSchema: GetInputSchema,
     outputSchema: NotesOutputSchema.shape,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
@@ -263,7 +263,7 @@ server.registerTool(
 Returns: { count: number, totalCount: number, truncated: boolean, assets: [{ id, tag, manufacturer, modelNo, serialNo, trade, type, active, locationId }] }
 
 totalCount is the work order's real asset count; truncated is true if there were more assets than the ${ASSET_CAP}-item cap returned. Descriptive fields (tag/manufacturer/modelNo/serialNo/trade/type) are frequently null -- asset records aren't always fully filled out.`,
-    inputSchema: GetInputSchema.shape,
+    inputSchema: GetInputSchema,
     outputSchema: AssetsOutputSchema.shape,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
@@ -288,7 +288,7 @@ server.registerTool(
 Returns: the get_work_order fields, plus assets: { count, totalCount, truncated, items } (same as get_work_order_assets), notes: { count, items } (same as get_work_order_notes, oldest first) | null, and notesTruncated.
 
 If the API throttles the notes request (~20 requests/min), notes is null and notesTruncated is true -- call get_work_order_notes later. Activities are not included; use get_work_order_activities.`,
-    inputSchema: GetInputSchema.shape,
+    inputSchema: GetInputSchema,
     outputSchema: WorkOrderContextSchema.shape,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
@@ -305,7 +305,7 @@ server.registerTool(
     description: `Fetch the technician check-in/check-out activity history for a ServiceChannel work order by ID. Read-only.
 
 Returns: { count: number, activities: [{ id, timeIn, timeOut, technician, resolutionCode, workType, techsCount }] }, oldest first.`,
-    inputSchema: GetInputSchema.shape,
+    inputSchema: GetInputSchema,
     outputSchema: ActivitiesOutputSchema.shape,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
@@ -344,7 +344,7 @@ server.registerTool(
 Use this to resolve a location name (e.g. "Main Street Store") to the locationId that search_work_orders and get_work_order require. Pass locationId directly to fetch one known location.
 
 Returns: { count: number, locations: [{ id, name, storeId, address, city, state, zip, phone, contact, status }] }`,
-    inputSchema: SearchLocationsInputSchema.shape,
+    inputSchema: SearchLocationsInputSchema,
     outputSchema: LocationsOutputSchema.shape,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
@@ -377,7 +377,7 @@ server.registerTool(
 Use this to discover the exact trade string search_work_orders' \`trade\`/\`category\` filters need — those require an exact match and there's no other way to know valid values in advance. Call with no arguments to list all trades (there are usually only a couple dozen).
 
 Returns: { count: number, trades: [{ id, name }] }`,
-    inputSchema: SearchTradesInputSchema.shape,
+    inputSchema: SearchTradesInputSchema,
     outputSchema: TradesOutputSchema.shape,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
