@@ -319,6 +319,50 @@ async function main() {
     `PASS: search_work_orders tradeId+categoryId=${byIds.value.length}, description+priority=${byText["@odata.count"]} (${Date.now() - t16}ms)`,
   );
 
+  const t16b = Date.now();
+  const recent = { dateFrom: "2026-11-01" };
+  const [byNte, byNteMax, bySource] = await Promise.all([
+    apiFetch("/v3/odata/workorders", {
+      $filter: buildFilter({ ...recent, nteMin: 500 })!,
+      $select: WORKORDER_SELECT,
+      $expand: WORKORDER_EXPAND,
+      $top: "10",
+    }),
+    apiFetch("/v3/odata/workorders", {
+      $filter: buildFilter({ ...recent, nteMax: 100 })!,
+      $select: "Id,Nte",
+      $top: "10",
+    }),
+    apiFetch("/v3/odata/workorders", {
+      $filter: buildFilter({ ...recent, source: "pm" })!,
+      $select: "Id,Source",
+      $top: "10",
+    }),
+  ]);
+  assert.ok(byNte.value.length > 0, "nteMin should find work orders");
+  assert.ok(
+    byNte.value.every((w: any) => w.Nte >= 500),
+    "every nteMin result should have Nte >= 500",
+  );
+  assert.ok(
+    byNteMax.value.every((w: any) => w.Nte <= 100),
+    "every nteMax result should have Nte <= 100",
+  );
+  assert.ok(
+    bySource.value.length > 0 && bySource.value.every((w: any) => /^pm$/i.test(w.Source)),
+    "source filter is case-insensitive and exact",
+  );
+  const compactNte = byNte.value.map(toCompactWorkOrder);
+  assert.ok(
+    compactNte.every((w: any) => typeof w.nte === "number" && w.source),
+    "mapped nte and source are populated",
+  );
+  assert.ok(
+    compactNte.every((w: any) => w.zip),
+    "mapped zip comes from the Location expand",
+  );
+  console.log(`PASS: search_work_orders nte/source filters and cost/origin/location fields (${Date.now() - t16b}ms)`);
+
   const t17 = Date.now();
   const invData = await apiFetch("/v3/odata/invoices", {
     $filter: "Id eq 181404194",

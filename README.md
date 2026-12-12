@@ -56,6 +56,10 @@ claude mcp add sc-workorders -s user \
 
 `claude mcp add -e` stores those values in your local Claude config in plain text, and `.env` is only as private as your machine. Don't paste real values into issues, PRs, or screenshots, and rotate the client secret in ServiceChannel if one ever leaks.
 
+## Claude Skill for platform definitions
+
+`skills/sc-workorders-platform/` explains ServiceChannel terms the tools return (work order status and extended status, NTE, recalls, invoice and proposal statuses, subscriber vs provider). To use it in Claude Code, symlink it: `ln -s "$(pwd)/skills/sc-workorders-platform" ~/.claude/skills/sc-workorders-platform`. The server also serves it to clients that support the MCP Skills extension (`skill://sc-workorders-platform/SKILL.md`, via `skills/list` and `resources/read`), so no symlink is needed there. Call-time rules (filter casing, row caps, throttle) stay in the tool descriptions.
+
 ## Measuring latency and token cost
 
 This prototype exists to put real numbers on a ServiceChannel workflow. Set `SC_METRICS_FILE` (add `-e SC_METRICS_FILE=/path/metrics.jsonl` to `claude mcp add`, or put it in `.env` for `npm start`) and every tool call appends one JSON line: `{ts, tool, ms, apiCalls, bytes, estTokens, error}`. `apiCalls` is ServiceChannel requests made by that call, `bytes` is the result text handed to the LLM, and `estTokens` is `bytes / 4`, a rough estimate rather than a real tokenizer count. Off by default.

@@ -60,6 +60,12 @@ assert.strictEqual(
   "TradeId eq 7 and Priority eq 'HIGH' and CategoryId eq 3 and contains(Description,'it''s') and contains(Location/Name,'Union')",
   "ID/priority/description/locationName filters map to whitelisted clauses",
 );
+assert.strictEqual(
+  buildFilter({ nteMin: 500, nteMax: 2000, source: "PM" }),
+  "Nte ge 500 and Nte le 2000 and Source eq 'PM'",
+  "nteMin/nteMax/source map to whitelisted clauses",
+);
+assert.strictEqual(buildFilter({ nteMax: 0 }), "Nte le 0", "nteMax 0 is kept, not dropped as falsy");
 console.log("PASS: buildFilter");
 
 // buildLocationFilter
@@ -86,7 +92,10 @@ const compact = toCompactWorkOrder({
   Trade: "HVAC",
   TradeId: 5,
   LocationId: 99,
-  Location: { Name: "Main Street Store" },
+  Location: { Name: "Main Street Store", Region: "South", District: "D1", Zip: "10003" },
+  Nte: 650,
+  Price: 600,
+  Source: "PM",
   Priority: "High",
   PriorityId: 2,
   Category: "REPAIR",
@@ -119,9 +128,21 @@ assert.deepStrictEqual(compact.invoice, {
   paidDate: null,
 });
 
+assert.deepStrictEqual(
+  [compact.nte, compact.price, compact.source, compact.region, compact.district, compact.zip],
+  [650, 600, "PM", "South", "D1", "10003"],
+  "cost, origin and location rollup fields map through",
+);
+
 const compactNoProvider = toCompactWorkOrder({ Id: 2, Status: {}, LocationId: 1, CreatedDate: "2026-01-01" });
 assert.strictEqual(compactNoProvider.provider, null, "a missing Provider maps to null, not undefined or a throw");
 assert.strictEqual(compactNoProvider.invoice, null, "a missing Invoice maps to null, not undefined or a throw");
+assert.deepStrictEqual(
+  [compactNoProvider.nte, compactNoProvider.price, compactNoProvider.region, compactNoProvider.zip],
+  [null, null, null, null],
+  "missing cost and location fields map to null",
+);
+assert.strictEqual(compactNoProvider.source, "", "missing Source maps to empty string");
 assert.strictEqual(compactNoProvider.trade, "", "missing string fields default to empty string, not undefined");
 assert.strictEqual(
   compactNoProvider.locationName,
@@ -346,8 +367,17 @@ console.log("PASS: toolMetric");
       /untrusted record data/,
       `${name} flags free text`,
     );
+  // Skills extension: the platform-definitions skill is listed and its files verify.
+  const { SkillsClient } = await import("@modelcontextprotocol/client/ext/skills");
+  const sk = new SkillsClient(client);
+  assert.ok(sk.supported, "server declares the skills extension");
+  const { skills: listed } = await sk.list();
+  const platform = listed.find((s) => s.frontmatter.name === "sc-workorders-platform");
+  assert.ok(platform, "sc-workorders-platform is listed");
+  assert.match((await sk.read(platform)).text ?? "", /Work order/, "SKILL.md reads and verifies");
+  await sk.read(platform, "references/status-lifecycle.md");
   await client.close();
-  console.log("PASS: strict inputs, untrusted-text flag");
+  console.log("PASS: strict inputs, untrusted-text flag, skill served");
 }
 
 console.log("\nAll unit checks passed.");

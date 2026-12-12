@@ -136,6 +136,9 @@ export interface SearchFilters {
   scheduledDateTo?: string;
   completedDateFrom?: string;
   completedDateTo?: string;
+  nteMin?: number;
+  nteMax?: number;
+  source?: string;
 }
 
 function odataString(value: string): string {
@@ -163,6 +166,9 @@ export function buildFilter(f: SearchFilters): string | undefined {
   if (f.scheduledDateTo) clauses.push(`ScheduledDate le ${f.scheduledDateTo}T23:59:59Z`);
   if (f.completedDateFrom) clauses.push(`CompletedDate ge ${f.completedDateFrom}T00:00:00Z`);
   if (f.completedDateTo) clauses.push(`CompletedDate le ${f.completedDateTo}T23:59:59Z`);
+  if (f.nteMin !== undefined) clauses.push(`Nte ge ${f.nteMin}`);
+  if (f.nteMax !== undefined) clauses.push(`Nte le ${f.nteMax}`);
+  if (f.source) clauses.push(`Source eq ${odataString(f.source)}`);
   return clauses.length ? clauses.join(" and ") : undefined;
 }
 
@@ -300,9 +306,9 @@ export type CompactInvoice = z.infer<typeof CompactInvoiceSchema>;
 // with it, not just the id -- so it's fetched for free on every work-order
 // call instead of leaving it to a second search_locations round-trip.
 export const WORKORDER_SELECT =
-  "Id,Status,Trade,TradeId,LocationId,Priority,PriorityId,Category,CategoryId,Description,CreatedDate,ScheduledDate,CompletedDate,Provider,Invoice,Location";
+  "Id,Status,Trade,TradeId,LocationId,Priority,PriorityId,Category,CategoryId,Description,CreatedDate,ScheduledDate,CompletedDate,Nte,Price,Source,Provider,Invoice,Location";
 export const WORKORDER_EXPAND =
-  "Provider($select=Id,Name,MainContact,Phone,Email),Invoice($select=Id,Number,Status,InvoiceTotal,InvoiceBalance,InvoiceDate,PaidDate),Location($select=Name)";
+  "Provider($select=Id,Name,MainContact,Phone,Email),Invoice($select=Id,Number,Status,InvoiceTotal,InvoiceBalance,InvoiceDate,PaidDate),Location($select=Name,Region,District,Zip)";
 
 export const CompactWorkOrderSchema = z.object({
   id: z.number(),
@@ -311,6 +317,9 @@ export const CompactWorkOrderSchema = z.object({
   tradeId: z.number().nullable(),
   locationId: z.number(),
   locationName: z.string(),
+  region: z.string().nullable(),
+  district: z.string().nullable(),
+  zip: z.string().nullable(),
   priority: z.string(),
   priorityId: z.number().nullable(),
   category: z.string(),
@@ -319,6 +328,9 @@ export const CompactWorkOrderSchema = z.object({
   createdDate: z.string(),
   scheduledDate: z.string().nullable(),
   completedDate: z.string().nullable(),
+  nte: z.number().nullable(),
+  price: z.number().nullable(),
+  source: z.string(),
   provider: CompactProviderSchema.nullable(),
   invoice: CompactInvoiceSchema.nullable(),
 });
@@ -332,6 +344,9 @@ export function toCompactWorkOrder(raw: any): CompactWorkOrder {
     tradeId: raw.TradeId ?? null,
     locationId: raw.LocationId,
     locationName: raw.Location?.Name ?? "",
+    region: raw.Location?.Region ?? null,
+    district: raw.Location?.District ?? null,
+    zip: raw.Location?.Zip ?? null,
     priority: raw.Priority ?? "",
     priorityId: raw.PriorityId ?? null,
     category: raw.Category ?? "",
@@ -340,6 +355,9 @@ export function toCompactWorkOrder(raw: any): CompactWorkOrder {
     createdDate: raw.CreatedDate,
     scheduledDate: raw.ScheduledDate ?? null,
     completedDate: raw.CompletedDate ?? null,
+    nte: raw.Nte ?? null,
+    price: raw.Price ?? null,
+    source: raw.Source ?? "",
     provider: raw.Provider
       ? {
           id: raw.Provider.Id,

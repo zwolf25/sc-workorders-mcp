@@ -8,7 +8,7 @@ The API throttles at ~20 requests/min, so leave a minute between scenarios and d
 
 | Tool | Scenarios |
 |---|---|
-| `search_work_orders` | 1, 2, 4, 7 |
+| `search_work_orders` | 1, 2, 4, 7, 9 |
 | `count_work_orders` | 3 |
 | `get_work_order` | 5 |
 | `get_work_order_notes` | 5 |
@@ -55,6 +55,10 @@ The API throttles at ~20 requests/min, so leave a minute between scenarios and d
 ### 8. Invoices and proposals on one work order
 **Say:** "For work order 368188453, show the invoice with its line items. Then show the approved proposals for work order 369524337 and what they cost by category."
 **Shows:** `search_invoices` by `workOrderId` then `get_invoice` (labor and material lines, `total` 222.81), and `search_proposals` by `workOrderId` + `status` then `get_proposal` (cost categories only, since proposals have no itemized lines). Sandbox as of 2026-12-12; records are not stable across the weekly re-sync. Tools verified over stdio; this exact prompt not yet run through an LLM client.
+
+### 9. Spend and origin: big planned-maintenance work orders
+**Say:** "Which open planned-maintenance work orders created since November have an NTE of $500 or more? Show the cap, source and where each one is."
+**Shows:** `nteMin` and `source` filters (source is case-insensitive), plus the `nte`, `price`, `source`, `region`, `district` and `zip` fields on each result. Sandbox as of 2026-12-11: 1,286 open PM work orders created since 2026-11-01 have NTE >= 500; `region` and `district` are often null. Verified over stdio; this exact prompt not yet run through an LLM client.
 
 ## Maintaining this file
 

@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { loadSkills } from "@modelcontextprotocol/server/ext/skills/node";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { timed } from "./metrics.js";
 import {
@@ -50,7 +52,7 @@ import {
   ACTIVITY_SELECT,
 } from "./sc-client.js";
 
-const server = new McpServer({ name: "sc-workorders-mcp", version: "0.10.0" });
+const server = new McpServer({ name: "sc-workorders-mcp", version: "0.11.0" });
 
 // Wrap every tool handler with the opt-in metrics logger (see metrics.ts) in one place, not per registration.
 const registerTool = server.registerTool.bind(server) as (name: string, config: any, handler: any) => unknown;
@@ -116,6 +118,14 @@ const SearchInputSchema = z
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional()
       .describe("Completed on/before this date, YYYY-MM-DD"),
+    nteMin: z.number().min(0).optional().describe("Not-to-exceed (NTE) amount at least this, e.g. 500"),
+    nteMax: z.number().min(0).optional().describe("Not-to-exceed (NTE) amount at most this"),
+    source: z
+      .string()
+      .optional()
+      .describe(
+        "Where the work order came from, e.g. 'PM' for planned maintenance (case-insensitive, exact match; not a closed set)",
+      ),
     sortBy: z.enum(["createdDate", "scheduledDate", "completedDate"]).optional().describe("Field to sort by"),
     sortOrder: z.enum(["asc", "desc"]).default("desc").describe("Sort direction (only used if sortBy is set)"),
     offset: z.number().int().min(0).default(0).describe("Number of results to skip, for paging past the first page"),
@@ -153,7 +163,9 @@ server.registerTool(
     title: "Search Work Orders",
     description: `Search ServiceChannel work orders by status, trade, category, priority, tradeId/categoryId, description text, location (id or name), provider, and/or date range (created/scheduled/completed). Supports sorting and paging. Read-only.
 
-Returns: { count: number, totalCount: number, hasMore: boolean, workOrders: [{ id, status: {primary, extended}, trade, tradeId, locationId, locationName, priority, priorityId, category, categoryId, description, createdDate, scheduledDate, completedDate, provider: {id, name, contactName, phone, email} | null, invoice: {id, number, status, total, balance, invoiceDate, paidDate} | null }] }
+Returns: { count: number, totalCount: number, hasMore: boolean, workOrders: [{ id, status: {primary, extended}, trade, tradeId, locationId, locationName, region, district, zip, priority, priorityId, category, categoryId, description, createdDate, scheduledDate, completedDate, nte, price, source, provider: {id, name, contactName, phone, email} | null, invoice: {id, number, status, total, balance, invoiceDate, paidDate} | null }] }
+
+nte is the not-to-exceed spend cap and price the amount charged (both may be null); source says where the order came from (e.g. PM for planned maintenance). Filter with nteMin/nteMax and source.
 
 totalCount is the total number of matching work orders (not just this page); hasMore is true if offset+count < totalCount. Use offset to page through results beyond the first maxResults.
 
@@ -238,7 +250,7 @@ server.registerTool(
     title: "Get Work Order",
     description: `Fetch a single ServiceChannel work order by ID. Read-only.
 
-Returns: { id, status: {primary, extended}, trade, tradeId, locationId, locationName, priority, priorityId, category, categoryId, description, createdDate, scheduledDate, completedDate, provider: {id, name, contactName, phone, email} | null, invoice: {id, number, status, total, balance, invoiceDate, paidDate} | null }
+Returns: { id, status: {primary, extended}, trade, tradeId, locationId, locationName, region, district, zip, priority, priorityId, category, categoryId, description, createdDate, scheduledDate, completedDate, nte, price, source, provider: {id, name, contactName, phone, email} | null, invoice: {id, number, status, total, balance, invoiceDate, paidDate} | null }
 
 For the work order's note history, use get_work_order_notes separately — notes aren't included here.
 
@@ -594,6 +606,9 @@ ${UNTRUSTED}`,
 );
 
 async function main() {
+  // dist/src/index.js -> repo-root skills/. Serves the platform-definitions skill to clients that support the Skills extension.
+  const skills = await loadSkills(fileURLToPath(new URL("../../skills", import.meta.url)));
+  skills.attach(server);
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error(`sc-workorders-mcp running via stdio (API: ${API_HOST})`);
