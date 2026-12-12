@@ -269,8 +269,15 @@ console.log("PASS: toolMetric");
     const r = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] };
     assert.ok(r.isError && /Unrecognized key/.test(r.content[0].text), `${name} rejects an unknown filter`);
   }
+  const tools = (await client.listTools()).tools;
+  for (const name of ["search_work_orders", "get_work_order", "get_work_order_notes", "get_work_order_context"])
+    assert.match(
+      tools.find((t) => t.name === name)?.description ?? "",
+      /untrusted record data/,
+      `${name} flags free text`,
+    );
   await client.close();
-  console.log("PASS: strict inputs");
+  console.log("PASS: strict inputs, untrusted-text flag");
 }
 
 console.log("\nAll unit checks passed.");
