@@ -173,7 +173,7 @@ async function main() {
   console.log(`PASS: pagination offset=0/5 non-overlapping, totalCount=${totalCount} (${pageLatency}ms)`);
 
   const t8 = Date.now();
-  const notesData = await apiFetch(`/v3/odata/workorders(355703118)/notes`, { $select: NOTE_SELECT });
+  const notesData = await apiFetch(`/v3/odata/workorders(372905692)/notes`, { $select: NOTE_SELECT });
   const notesLatency = Date.now() - t8;
   const notes = (notesData.value ?? []).map(toCompactNote);
   assert.ok(notes.length > 1, "known multi-note work order should return more than one note");
@@ -181,7 +181,7 @@ async function main() {
     notes.every((n: { text: string; createdBy: string }) => n.text && n.createdBy),
     "every note should have non-empty text and createdBy",
   );
-  console.log(`PASS: get_work_order_notes(355703118) returned ${notes.length} notes (${notesLatency}ms)`);
+  console.log(`PASS: get_work_order_notes(372905692) returned ${notes.length} notes (${notesLatency}ms)`);
 
   const t9 = Date.now();
   const invoiceRaw = await apiFetch(`/v3/odata/workorders(357049342)`, {

@@ -250,7 +250,7 @@ Two independent scripts, deliberately kept separate rather than merged into one 
 6. `search_work_orders` filtered by `category` + `completedDateFrom` together returns only matching, non-null-`completedDate` results (uses `category: "REPAIR"` — this sandbox has only 11 work orders total with a non-null `CompletedDate`, and none of them are in the `MAINTENANCE` category, so the test fixture matters here).
 7. `search_work_orders` sorted `createdDate desc` returns results in genuinely non-increasing order.
 8. Pagination: two `$skip=0`/`$skip=5` pages don't overlap on `id`, and `@odata.count` reports a sane total.
-9. `get_work_order_notes` against a known multi-note work order (`355703118`, 9 notes) returns more than one note, each with non-empty `text`/`createdBy`.
+9. `get_work_order_notes` against a known multi-note work order (`372905692`, 11 notes) returns more than one note, each with non-empty `text`/`createdBy`.
 10. `get_work_order` against a known invoiced work order (`357049342`) returns a non-null `invoice` with a well-formed `{id, status, ...}` shape.
 11. `search_trades` fuzzy-matches a known trade name and each result has an `id` + `name`.
 12. `get_work_order_assets` against a known 60-asset work order (`354456038`) returns `totalCount: 60`, a 50-item capped `assets` array, `truncated: true`, and every asset has an `id`.
