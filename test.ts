@@ -21,6 +21,15 @@ import {
   ASSET_CAP,
   ACTIVITY_SELECT,
   countWorkOrdersBy,
+  buildInvoiceFilter,
+  buildProposalFilter,
+  INVOICE_SELECT,
+  INVOICE_DETAIL_EXPAND,
+  PROPOSAL_SELECT,
+  PROPOSAL_EXPAND,
+  toCompactInvoiceRow,
+  toCompactInvoiceDetail,
+  toCompactProposal,
 } from "./src/sc-client.js";
 
 // Fixture convention: most values below (work order/provider/location names,
@@ -308,6 +317,51 @@ async function main() {
   );
   console.log(
     `PASS: search_work_orders tradeId+categoryId=${byIds.value.length}, description+priority=${byText["@odata.count"]} (${Date.now() - t16}ms)`,
+  );
+
+  const t17 = Date.now();
+  const invData = await apiFetch("/v3/odata/invoices", {
+    $filter: "Id eq 181404194",
+    $select: INVOICE_SELECT,
+    $expand: INVOICE_DETAIL_EXPAND,
+    $top: "1",
+  });
+  const invoice = toCompactInvoiceDetail(invData.value[0]);
+  assert.strictEqual(invoice.workOrderId, 368188453, "invoice links to its work order");
+  assert.ok(invoice.labors.length > 0 && invoice.materials.length > 0, "invoice has labor and material lines");
+  const invSearch = await apiFetch("/v3/odata/invoices", {
+    $filter: buildInvoiceFilter({ status: "approved", workOrderId: 368188453 })!,
+    $select: INVOICE_SELECT,
+    $top: "5",
+    $count: "true",
+  });
+  assert.ok(invSearch.value.map(toCompactInvoiceRow).every((i: { status: string }) => i.status === "APPROVED"));
+  console.log(
+    `PASS: get_invoice(181404194) ${invoice.labors.length} labor/${invoice.materials.length} material lines; search_invoices totalCount=${invSearch["@odata.count"]} (${Date.now() - t17}ms)`,
+  );
+
+  const t18 = Date.now();
+  const propData = await apiFetch("/v3/odata/proposals", {
+    $filter: "Id eq 27166394",
+    $select: PROPOSAL_SELECT,
+    $expand: PROPOSAL_EXPAND,
+    $top: "1",
+  });
+  const proposal = toCompactProposal(propData.value[0]);
+  assert.strictEqual(proposal.workOrderId, 369524337, "proposal links to its work order");
+  assert.ok(proposal.categories.length > 0, "proposal has cost categories");
+  const propSearch = await apiFetch("/v3/odata/proposals", {
+    $filter: buildProposalFilter({ status: "Approved", workOrderId: 369524337 })!,
+    $select: PROPOSAL_SELECT,
+    $expand: PROPOSAL_EXPAND,
+    $count: "true",
+  });
+  assert.ok(
+    propSearch.value.some((p: { Id: number }) => p.Id === 27166394),
+    "search finds the proposal by work order",
+  );
+  console.log(
+    `PASS: get_proposal(27166394) ${proposal.categories.length} categories; search_proposals totalCount=${propSearch["@odata.count"]} (${Date.now() - t18}ms)`,
   );
 
   // The API throttles at ~40 requests/min per application and the checks above already use most of that,

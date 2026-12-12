@@ -103,7 +103,11 @@ export function apiErrorMessage(status: number, body: string, path: string): str
         ? "locations"
         : path.includes("/trades")
           ? "trades"
-          : "work order";
+          : path.includes("/invoices")
+            ? "invoice"
+            : path.includes("/proposals")
+              ? "proposal"
+              : "work order";
   const detail = body.replace(/\s+/g, " ").trim().slice(0, 300);
   if (status === 404) return `Not found: ServiceChannel has no ${what} at this ID.`;
   if (status === 403)
@@ -465,6 +469,202 @@ export function toCompactActivity(raw: any): CompactActivity {
     resolutionCode: raw.ResolutionCode ?? null,
     workType: raw.WorkType ?? null,
     techsCount: raw.TechsCount ?? null,
+  };
+}
+
+// Invoices and proposals both come from their OData list endpoints, also for a single record: `Id eq {id}` (the same
+// workaround as locations). The REST routes are worse: /v3/invoices/{id} returns ~80 fields, and
+// /v3/proposals/{id} 500s ("Multiple actions"). Verified live on the sandbox 2026-12-12.
+export interface InvoiceFilters {
+  status?: string;
+  trade?: string;
+  workOrderId?: number;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+// Invoice Status is a plain upper-case string here ('APPROVED'), unlike proposals' Status/Primary. Dates filter on
+// PostedDate. A very old upper bound on the date makes the API time out (500), so keep ranges recent.
+export function buildInvoiceFilter(f: InvoiceFilters): string | undefined {
+  const clauses: string[] = [];
+  if (f.status) clauses.push(`Status eq ${odataString(f.status.toUpperCase())}`);
+  if (f.trade) clauses.push(`Trade eq ${odataString(f.trade)}`);
+  if (f.workOrderId) clauses.push(`WoTrackingNumber eq ${f.workOrderId}`);
+  if (f.dateFrom) clauses.push(`PostedDate ge ${f.dateFrom}T00:00:00Z`);
+  if (f.dateTo) clauses.push(`PostedDate le ${f.dateTo}T23:59:59Z`);
+  return clauses.length ? clauses.join(" and ") : undefined;
+}
+
+export interface ProposalFilters {
+  status?: string;
+  workOrderId?: number;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+// Proposal status is Status/Primary, in Title Case ('Open', 'Approved', 'Rejected'; also 'On Hold').
+export function buildProposalFilter(f: ProposalFilters): string | undefined {
+  const clauses: string[] = [];
+  if (f.status) clauses.push(`Status/Primary eq ${odataString(f.status)}`);
+  if (f.workOrderId) clauses.push(`WorkOrder/Id eq ${f.workOrderId}`);
+  if (f.dateFrom) clauses.push(`CreatedDate ge ${f.dateFrom}T00:00:00Z`);
+  if (f.dateTo) clauses.push(`CreatedDate le ${f.dateTo}T23:59:59Z`);
+  return clauses.length ? clauses.join(" and ") : undefined;
+}
+
+// Kept next to toCompactInvoiceRow on purpose: if a field is added to one, it belongs in the other too.
+// Travels/Others line shapes are unverified (no sandbox invoice has any), so only their totals are returned.
+export const INVOICE_SELECT =
+  "Id,Number,Status,Trade,InvoiceTotal,InvoiceBalance,Subtotal,InvoiceTax,PostedDate,InvoiceDate,PaidDate,WoTrackingNumber,Description,Comments,WithMismatchedRates,IsDuplicate,InvoiceAmountsDetails";
+export const INVOICE_DETAIL_EXPAND = "Labors,Materials,Payments";
+
+export const CompactInvoiceRowSchema = z.object({
+  id: z.number(),
+  number: z.string(),
+  status: z.string(),
+  trade: z.string(),
+  workOrderId: z.number().nullable(),
+  total: z.number().nullable(),
+  subtotal: z.number().nullable(),
+  tax: z.number().nullable(),
+  balance: z.number().nullable(),
+  amounts: z.object({
+    labor: z.number(),
+    material: z.number(),
+    travel: z.number(),
+    freight: z.number(),
+    other: z.number(),
+  }),
+  postedDate: z.string().nullable(),
+  invoiceDate: z.string().nullable(),
+  paidDate: z.string().nullable(),
+  description: z.string(),
+  comments: z.string(),
+  rateMismatch: z.boolean(),
+  isDuplicate: z.boolean(),
+});
+
+export function toCompactInvoiceRow(raw: any): z.infer<typeof CompactInvoiceRowSchema> {
+  const a = raw.InvoiceAmountsDetails ?? {};
+  return {
+    id: raw.Id,
+    number: raw.Number ?? "",
+    status: raw.Status ?? "",
+    trade: raw.Trade ?? "",
+    workOrderId: raw.WoTrackingNumber ?? null,
+    total: raw.InvoiceTotal ?? null,
+    subtotal: raw.Subtotal ?? null,
+    tax: raw.InvoiceTax ?? null,
+    balance: raw.InvoiceBalance ?? null,
+    amounts: {
+      labor: a.LaborAmount ?? 0,
+      material: a.MaterialAmount ?? 0,
+      travel: a.TravelAmount ?? 0,
+      freight: a.FreightAmount ?? 0,
+      other: a.OtherAmount ?? 0,
+    },
+    postedDate: raw.PostedDate ?? null,
+    invoiceDate: raw.InvoiceDate ?? null,
+    paidDate: raw.PaidDate ?? null,
+    description: raw.Description ?? "",
+    comments: raw.Comments ?? "",
+    rateMismatch: raw.WithMismatchedRates ?? false,
+    isDuplicate: raw.IsDuplicate ?? false,
+  };
+}
+
+export const CompactInvoiceDetailSchema = CompactInvoiceRowSchema.extend({
+  labors: z.array(
+    z.object({
+      skillLevel: z.number().nullable(),
+      technicians: z.number().nullable(),
+      hourlyRate: z.number().nullable(),
+      hours: z.number().nullable(),
+      amount: z.number().nullable(),
+    }),
+  ),
+  materials: z.array(
+    z.object({
+      description: z.string(),
+      partNumber: z.string(),
+      unitPrice: z.number().nullable(),
+      quantity: z.number().nullable(),
+      amount: z.number().nullable(),
+    }),
+  ),
+  payments: z.array(
+    z.object({
+      number: z.string(),
+      date: z.string().nullable(),
+      paidBy: z.string(),
+      amount: z.number().nullable(),
+    }),
+  ),
+});
+
+export function toCompactInvoiceDetail(raw: any): z.infer<typeof CompactInvoiceDetailSchema> {
+  return {
+    ...toCompactInvoiceRow(raw),
+    labors: (raw.Labors ?? []).map((l: any) => ({
+      skillLevel: l.SkillLevel ?? null,
+      technicians: l.NumOfTech ?? null,
+      hourlyRate: l.HourlyRate ?? null,
+      hours: l.Hours ?? null,
+      amount: l.Amount ?? null,
+    })),
+    materials: (raw.Materials ?? []).map((m: any) => ({
+      description: m.Description ?? "",
+      partNumber: m.PartNum ?? "",
+      unitPrice: m.UnitPrice ?? null,
+      quantity: m.Quantity ?? null,
+      amount: m.Amount ?? null,
+    })),
+    payments: (raw.Payments ?? []).map((p: any) => ({
+      number: p.PaymentNumber ?? "",
+      date: p.PaymentDate ?? null,
+      paidBy: p.PaidBy ?? "",
+      amount: p.PaymentAmount ?? null,
+    })),
+  };
+}
+
+// Proposals expose only category totals (Materials, Installation Labor, ...) in AmountCategories; no line items
+// exist on any route (verified live). WorkOrder is a navigation property and null when the proposal isn't linked yet.
+export const PROPOSAL_SELECT =
+  "Id,Number,Description,Comments,CreatedDate,UpdatedDate,Status,Amount,AmountCategories,PoNumber,CreatedBy,WorkOrder";
+export const PROPOSAL_EXPAND = "WorkOrder($select=Id)";
+
+export const CompactProposalSchema = z.object({
+  id: z.number(),
+  number: z.string(),
+  status: z.string(),
+  statusDetail: z.string(),
+  amount: z.number().nullable(),
+  categories: z.array(z.object({ name: z.string(), total: z.number().nullable() })),
+  workOrderId: z.number().nullable(),
+  description: z.string(),
+  comments: z.string(),
+  poNumber: z.string().nullable(),
+  createdBy: z.string(),
+  createdDate: z.string().nullable(),
+  updatedDate: z.string().nullable(),
+});
+
+export function toCompactProposal(raw: any): z.infer<typeof CompactProposalSchema> {
+  return {
+    id: raw.Id,
+    number: raw.Number ?? "",
+    status: raw.Status?.Primary ?? "",
+    statusDetail: raw.Status?.Extended ?? "",
+    amount: raw.Amount ?? null,
+    categories: (raw.AmountCategories ?? []).map((c: any) => ({ name: c.Name ?? "", total: c.TotalCost ?? null })),
+    workOrderId: raw.WorkOrder?.Id ?? null,
+    description: raw.Description ?? "",
+    comments: raw.Comments ?? "",
+    poNumber: raw.PoNumber ?? null,
+    createdBy: raw.CreatedBy?.FullName ?? "",
+    createdDate: raw.CreatedDate ?? null,
+    updatedDate: raw.UpdatedDate ?? null,
   };
 }
 

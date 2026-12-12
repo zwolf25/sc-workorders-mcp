@@ -17,6 +17,10 @@ The API throttles at ~20 requests/min, so leave a minute between scenarios and d
 | `get_work_order_context` | 5, 6 |
 | `search_locations` | 2 |
 | `search_trades` | 2 |
+| `get_invoice` | 8 |
+| `search_invoices` | 8 |
+| `get_proposal` | 8 |
+| `search_proposals` | 8 |
 
 ## Scenarios
 
@@ -47,6 +51,10 @@ The API throttles at ~20 requests/min, so leave a minute between scenarios and d
 ### 7. Filter by text, location name and priority
 **Say:** "Find high-priority work orders mentioning 'asset', and separately everything at any location with 'union' in its name."
 **Shows:** `description`, `priority` and `locationName` filters (case-insensitive substring, exact priority label), plus `tradeId`/`categoryId` when the user already has IDs. No `search_locations` lookup first. Sandbox as of 2026-10-04: 360 HIGH work orders mention 'asset'; 155 at Union Square.
+
+### 8. Invoices and proposals on one work order
+**Say:** "For work order 368188453, show the invoice with its line items. Then show the approved proposals for work order 369524337 and what they cost by category."
+**Shows:** `search_invoices` by `workOrderId` then `get_invoice` (labor and material lines, `total` 222.81), and `search_proposals` by `workOrderId` + `status` then `get_proposal` (cost categories only, since proposals have no itemized lines). Sandbox as of 2026-12-12; records are not stable across the weekly re-sync. Tools verified over stdio; this exact prompt not yet run through an LLM client.
 
 ## Maintaining this file
 

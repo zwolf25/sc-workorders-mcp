@@ -13,6 +13,14 @@ process.env.SC_PASSWORD ??= "unit-test-placeholder";
 const {
   buildFilter,
   capByBytes,
+  buildInvoiceFilter,
+  buildProposalFilter,
+  toCompactInvoiceRow,
+  toCompactInvoiceDetail,
+  toCompactProposal,
+  CompactInvoiceRowSchema,
+  CompactInvoiceDetailSchema,
+  CompactProposalSchema,
   apiErrorMessage,
   buildLocationFilter,
   buildOrderBy,
@@ -217,6 +225,9 @@ const mapped: [string, { safeParse: (v: unknown) => { success: boolean } }, unkn
     ]),
   ],
   ["context, throttled notes", WorkOrderContextSchema, toWorkOrderContext(rawWo, null)],
+  ["invoice row", CompactInvoiceRowSchema, toCompactInvoiceRow({ Id: 1 })],
+  ["invoice detail", CompactInvoiceDetailSchema, toCompactInvoiceDetail({ Id: 1 })],
+  ["proposal", CompactProposalSchema, toCompactProposal({ Id: 1 })],
 ];
 for (const [name, schema, value] of mapped)
   assert.ok(schema.safeParse(value).success, `${name} output matches its schema`);
@@ -229,10 +240,58 @@ assert.strictEqual(capByBytes(big, 1).length, 1, "cap never returns an empty pag
 assert.strictEqual(capByBytes(big).length, 10, "default budget leaves a small page whole");
 console.log("PASS: capByBytes");
 
+// invoices and proposals
+const invDetail = toCompactInvoiceDetail({
+  Id: 7,
+  Number: "INV-1",
+  Status: "APPROVED",
+  WoTrackingNumber: 99,
+  InvoiceTotal: 222.81,
+  InvoiceAmountsDetails: { LaborAmount: 42.5, MaterialAmount: 180.31 },
+  Labors: [{ SkillLevel: 2, NumOfTech: 1, HourlyRate: 85, Hours: 0.5, Amount: 42.5 }],
+  Materials: [{ Description: "Part", PartNum: "P-1", UnitPrice: 180.31, Quantity: 1, Amount: 180.31 }],
+  Payments: [{ PaymentNumber: "PAY-1", PaymentDate: "2026-12-04T20:49:00Z", PaidBy: "me", PaymentAmount: 5 }],
+});
+assert.deepStrictEqual(
+  [invDetail.workOrderId, invDetail.total, invDetail.amounts.labor, invDetail.amounts.travel],
+  [99, 222.81, 42.5, 0],
+);
+assert.deepStrictEqual(
+  [invDetail.labors[0].hours, invDetail.materials[0].partNumber, invDetail.payments[0].amount],
+  [0.5, "P-1", 5],
+);
+const prop = toCompactProposal({
+  Id: 3,
+  Status: { Primary: "Open", Extended: "" },
+  Amount: 360,
+  AmountCategories: [{ Name: "Materials", TotalCost: 90 }],
+  WorkOrder: { Id: 55 },
+  CreatedBy: { FullName: "Pat" },
+});
+assert.deepStrictEqual(
+  [prop.status, prop.workOrderId, prop.categories[0].total, prop.createdBy],
+  ["Open", 55, 90, "Pat"],
+);
+assert.strictEqual(toCompactProposal({ Id: 4, WorkOrder: null }).workOrderId, null, "unlinked proposal");
+assert.strictEqual(
+  buildInvoiceFilter({ status: "approved", workOrderId: 9, dateFrom: "2026-10-01" }),
+  "Status eq 'APPROVED' and WoTrackingNumber eq 9 and PostedDate ge 2026-10-01T00:00:00Z",
+);
+assert.strictEqual(buildInvoiceFilter({ trade: "O'Brien" }), "Trade eq 'O''Brien'", "quotes are escaped");
+assert.strictEqual(
+  buildProposalFilter({ status: "On Hold", workOrderId: 5, dateTo: "2026-12-01" }),
+  "Status/Primary eq 'On Hold' and WorkOrder/Id eq 5 and CreatedDate le 2026-12-01T23:59:59Z",
+);
+assert.strictEqual(buildInvoiceFilter({}), undefined);
+assert.strictEqual(buildProposalFilter({}), undefined);
+console.log("PASS: invoices and proposals");
+
 // apiErrorMessage
 const em = (st: number, body = "", path = "/v3/odata/workorders(1)") => apiErrorMessage(st, body, path);
 assert.match(em(404), /^Not found: .*work order/);
 assert.match(em(404, "", "/v3/odata/workorders(1)/notes"), /work order notes/);
+assert.match(em(404, "", "/v3/odata/invoices"), /no invoice/);
+assert.match(em(404, "", "/v3/odata/proposals"), /no proposal/);
 assert.match(em(403), /^Permission denied/);
 assert.match(em(400, "bad $filter"), /^Bad request.*bad \$filter/);
 assert.match(em(503), /^ServiceChannel server error \(503\)/);
@@ -265,12 +324,23 @@ console.log("PASS: toolMetric");
   for (const [name, args] of [
     ["search_work_orders", { location_id: 1 }],
     ["count_work_orders", { groupBy: "status", location_id: 1 }],
+    ["search_invoices", { statuss: "x" }],
+    ["search_proposals", { statuss: "x" }],
   ] as const) {
     const r = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] };
     assert.ok(r.isError && /Unrecognized key/.test(r.content[0].text), `${name} rejects an unknown filter`);
   }
   const tools = (await client.listTools()).tools;
-  for (const name of ["search_work_orders", "get_work_order", "get_work_order_notes", "get_work_order_context"])
+  for (const name of [
+    "search_work_orders",
+    "get_work_order",
+    "get_work_order_notes",
+    "get_work_order_context",
+    "get_invoice",
+    "search_invoices",
+    "get_proposal",
+    "search_proposals",
+  ])
     assert.match(
       tools.find((t) => t.name === name)?.description ?? "",
       /untrusted record data/,
