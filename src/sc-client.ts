@@ -88,13 +88,30 @@ export async function apiFetch(path: string, params: Record<string, string> = {}
       `Rate limited by ServiceChannel API${retryAfter ? ` — retry after ${/^\d+$/.test(retryAfter) ? `${retryAfter}s` : retryAfter}` : ""}.`,
     );
   }
-  if (res.status === 404) {
-    throw new Error("Work order not found.");
-  }
-  if (!res.ok) {
-    throw new Error(`ServiceChannel API error ${res.status}: ${await res.text()}`);
-  }
+  if (!res.ok) throw new Error(apiErrorMessage(res.status, await res.text(), path));
   return res.json();
+}
+
+// One labeled message per failure class, so the model can tell "no such record" from "not allowed" from "bad request"
+// from "their side is down". Body text is capped: it is third-party text and can be a whole HTML error page.
+export function apiErrorMessage(status: number, body: string, path: string): string {
+  const what = path.includes("/notes")
+    ? "work order notes"
+    : path.includes("/workactivities")
+      ? "work order activities"
+      : path.includes("/locations")
+        ? "locations"
+        : path.includes("/trades")
+          ? "trades"
+          : "work order";
+  const detail = body.replace(/\s+/g, " ").trim().slice(0, 300);
+  if (status === 404) return `Not found: ServiceChannel has no ${what} at this ID.`;
+  if (status === 403)
+    return `Permission denied: the configured ServiceChannel user is not allowed to read ${what}. Check its role, not the filters.`;
+  if (status === 400) return `Bad request: ServiceChannel rejected the query (400). ${detail}`;
+  if (status >= 500)
+    return `ServiceChannel server error (${status}). Not caused by your inputs; retry later. ${detail}`;
+  return `ServiceChannel API error ${status}: ${detail}`;
 }
 
 export interface SearchFilters {

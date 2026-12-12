@@ -97,8 +97,7 @@ Using `search_work_orders` as the example (`get_work_order` and `search_location
 4. Response handling:
    - `401` → clear the token cache and retry **once** with a fresh token; a second `401` is a hard failure.
    - `429` → throw immediately with the `Retry-After` header value in the message. No automatic backoff/retry loop — this is a prototype, not a production client.
-   - `404` → "Work order not found."
-   - any other non-2xx → generic error including status and response body.
+   - any other non-2xx → `apiErrorMessage()`: labeled `Not found` (404, names the resource from the path), `Permission denied` (403), `Bad request` (400), `server error` (5xx, "not caused by your inputs"), else generic. Body text is whitespace-collapsed and capped at 300 characters.
 5. Each raw work order in `data.value` is passed through `toCompactWorkOrder()`.
 6. The handler returns both a JSON text block (`content`) and a `structuredContent` object — the MCP SDK's modern pattern, giving clients that support structured output a typed object instead of having to re-parse the text block.
 

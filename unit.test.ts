@@ -13,6 +13,7 @@ process.env.SC_PASSWORD ??= "unit-test-placeholder";
 const {
   buildFilter,
   capByBytes,
+  apiErrorMessage,
   buildLocationFilter,
   buildOrderBy,
   buildTradeFilter,
@@ -227,6 +228,16 @@ assert.strictEqual(capByBytes(big, 1000).length, 8, "cap keeps the leading items
 assert.strictEqual(capByBytes(big, 1).length, 1, "cap never returns an empty page");
 assert.strictEqual(capByBytes(big).length, 10, "default budget leaves a small page whole");
 console.log("PASS: capByBytes");
+
+// apiErrorMessage
+const em = (st: number, body = "", path = "/v3/odata/workorders(1)") => apiErrorMessage(st, body, path);
+assert.match(em(404), /^Not found: .*work order/);
+assert.match(em(404, "", "/v3/odata/workorders(1)/notes"), /work order notes/);
+assert.match(em(403), /^Permission denied/);
+assert.match(em(400, "bad $filter"), /^Bad request.*bad \$filter/);
+assert.match(em(503), /^ServiceChannel server error \(503\)/);
+assert.ok(em(418, "x".repeat(1000)).length < 400, "body is capped");
+console.log("PASS: apiErrorMessage");
 
 // toolMetric
 const metric = toolMetric("t", 12, 3, { content: [{ type: "text", text: "a".repeat(401) }] }, false);
