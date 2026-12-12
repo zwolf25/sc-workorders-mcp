@@ -378,6 +378,21 @@ export const ASSET_SELECT = "Id,Tag,Manufacturer,ModelNo,SerialNo,Trade,Type,Act
 // this cap is a real, working safeguard, not a cosmetic one.
 export const ASSET_CAP = 50;
 
+// Size budget for one list result's text: ~7,000 est. tokens (bytes/4), the PRD's guidance. Rows alone don't bound
+// it (5 work orders measured ~930 tokens, so 50 would be ~9,000).
+export const MAX_RESULT_BYTES = 28_000;
+
+// Leading items whose compact JSON fits the budget (always at least one, so a page is never empty). The caller
+// reports count/hasMore from the kept length, so the client pages on with offset + count.
+export function capByBytes<T>(items: T[], maxBytes = MAX_RESULT_BYTES): T[] {
+  let total = 0;
+  for (let i = 0; i < items.length; i++) {
+    total += Buffer.byteLength(JSON.stringify(items[i])) + 1;
+    if (total > maxBytes && i > 0) return items.slice(0, i);
+  }
+  return items;
+}
+
 export const CompactAssetSchema = z.object({
   id: z.number(),
   tag: z.string().nullable(),

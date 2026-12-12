@@ -12,6 +12,7 @@ process.env.SC_PASSWORD ??= "unit-test-placeholder";
 
 const {
   buildFilter,
+  capByBytes,
   buildLocationFilter,
   buildOrderBy,
   buildTradeFilter,
@@ -219,6 +220,13 @@ const mapped: [string, { safeParse: (v: unknown) => { success: boolean } }, unkn
 for (const [name, schema, value] of mapped)
   assert.ok(schema.safeParse(value).success, `${name} output matches its schema`);
 console.log("PASS: output schemas");
+
+// capByBytes
+const big = Array.from({ length: 10 }, (_, i) => ({ i, pad: "x".repeat(100) }));
+assert.strictEqual(capByBytes(big, 1000).length, 8, "cap keeps the leading items that fit");
+assert.strictEqual(capByBytes(big, 1).length, 1, "cap never returns an empty page");
+assert.strictEqual(capByBytes(big).length, 10, "default budget leaves a small page whole");
+console.log("PASS: capByBytes");
 
 // toolMetric
 const metric = toolMetric("t", 12, 3, { content: [{ type: "text", text: "a".repeat(401) }] }, false);

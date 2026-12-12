@@ -22,6 +22,7 @@ import {
   GroupCountsSchema,
   WorkOrderContextSchema,
   toCompactWorkOrder,
+  capByBytes,
   toCompactLocation,
   toCompactNote,
   toCompactTrade,
@@ -153,7 +154,7 @@ For "how many" questions set countOnly: true — returns just { totalCount } (ch
         $count: "true",
       });
       const output = { totalCount: counted["@odata.count"] ?? 0 };
-      return { content: [{ type: "text", text: JSON.stringify(output, null, 2) }], structuredContent: output };
+      return { content: [{ type: "text", text: JSON.stringify(output) }], structuredContent: output };
     }
     const orderBy = buildOrderBy(params.sortBy, params.sortOrder);
     const data = await apiFetch("/v3/odata/workorders", {
@@ -165,7 +166,7 @@ For "how many" questions set countOnly: true — returns just { totalCount } (ch
       $skip: String(params.offset),
       $count: "true",
     });
-    const workOrders = (data.value ?? []).map(toCompactWorkOrder);
+    const workOrders = capByBytes((data.value ?? []).map(toCompactWorkOrder));
     const totalCount = data["@odata.count"] ?? workOrders.length;
     const output = {
       count: workOrders.length,
@@ -173,7 +174,7 @@ For "how many" questions set countOnly: true — returns just { totalCount } (ch
       hasMore: params.offset + workOrders.length < totalCount,
       workOrders,
     };
-    return { content: [{ type: "text", text: JSON.stringify(output, null, 2) }], structuredContent: output };
+    return { content: [{ type: "text", text: JSON.stringify(output) }], structuredContent: output };
   },
 );
 
@@ -202,7 +203,7 @@ Costs roughly 2 API requests per distinct status/category value and 1 per trade,
   },
   async ({ groupBy, ...filters }) => {
     const output = await countWorkOrdersBy(groupBy, buildFilter(filters));
-    return { content: [{ type: "text", text: JSON.stringify(output, null, 2) }], structuredContent: output };
+    return { content: [{ type: "text", text: JSON.stringify(output) }], structuredContent: output };
   },
 );
 
@@ -231,7 +232,7 @@ For the work order's note history, use get_work_order_notes separately — notes
       $expand: WORKORDER_EXPAND,
     });
     const output = toCompactWorkOrder(raw);
-    return { content: [{ type: "text", text: JSON.stringify(output, null, 2) }], structuredContent: output };
+    return { content: [{ type: "text", text: JSON.stringify(output) }], structuredContent: output };
   },
 );
 
@@ -250,7 +251,7 @@ Returns: { count: number, notes: [{ id, number, text, createdBy, createdDate }] 
     const data = await apiFetch(`/v3/odata/workorders(${workOrderId})/notes`, { $select: NOTE_SELECT });
     const notes = (data.value ?? []).map(toCompactNote);
     const output = { count: notes.length, notes };
-    return { content: [{ type: "text", text: JSON.stringify(output, null, 2) }], structuredContent: output };
+    return { content: [{ type: "text", text: JSON.stringify(output) }], structuredContent: output };
   },
 );
 
@@ -275,7 +276,7 @@ totalCount is the work order's real asset count; truncated is true if there were
     const assets = (raw.Assets ?? []).map(toCompactAsset);
     const totalCount = raw.AssetCount ?? assets.length;
     const output = { count: assets.length, totalCount, truncated: totalCount > assets.length, assets };
-    return { content: [{ type: "text", text: JSON.stringify(output, null, 2) }], structuredContent: output };
+    return { content: [{ type: "text", text: JSON.stringify(output) }], structuredContent: output };
   },
 );
 
@@ -294,7 +295,7 @@ If the API throttles the notes request (~20 requests/min), notes is null and not
   },
   async ({ workOrderId }) => {
     const output = await getWorkOrderContext(workOrderId);
-    return { content: [{ type: "text", text: JSON.stringify(output, null, 2) }], structuredContent: output };
+    return { content: [{ type: "text", text: JSON.stringify(output) }], structuredContent: output };
   },
 );
 
@@ -317,7 +318,7 @@ Returns: { count: number, activities: [{ id, timeIn, timeOut, technician, resolu
         (a.timeIn ?? "").localeCompare(b.timeIn ?? ""),
       );
     const output = { count: activities.length, activities };
-    return { content: [{ type: "text", text: JSON.stringify(output, null, 2) }], structuredContent: output };
+    return { content: [{ type: "text", text: JSON.stringify(output) }], structuredContent: output };
   },
 );
 
@@ -357,7 +358,7 @@ Returns: { count: number, locations: [{ id, name, storeId, address, city, state,
     });
     const locations = (data.value ?? []).map(toCompactLocation);
     const output = { count: locations.length, locations };
-    return { content: [{ type: "text", text: JSON.stringify(output, null, 2) }], structuredContent: output };
+    return { content: [{ type: "text", text: JSON.stringify(output) }], structuredContent: output };
   },
 );
 
@@ -390,7 +391,7 @@ Returns: { count: number, trades: [{ id, name }] }`,
     });
     const trades = (data.value ?? []).map(toCompactTrade);
     const output = { count: trades.length, trades };
-    return { content: [{ type: "text", text: JSON.stringify(output, null, 2) }], structuredContent: output };
+    return { content: [{ type: "text", text: JSON.stringify(output) }], structuredContent: output };
   },
 );
 
