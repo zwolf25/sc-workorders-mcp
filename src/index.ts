@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { McpServer } from "@modelcontextprotocol/server";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { timed } from "./metrics.js";
 import {
@@ -149,7 +149,7 @@ For "how many" questions set countOnly: true — returns just { totalCount } (ch
 
 ${UNTRUSTED}`,
     inputSchema: SearchInputSchema,
-    outputSchema: SearchOutputSchema.shape,
+    outputSchema: SearchOutputSchema,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   async (params) => {
@@ -205,7 +205,7 @@ Returns: { totalCount, groups: [{ value, count }] (largest first), other, trunca
 
 Costs roughly 2 API requests per distinct status/category value and 1 per trade, and the API throttles hard (~20 requests/min in practice), so grouping by trade over the whole dataset comes back truncated — narrow with filters, and don't call it repeatedly. If throttled, it returns the partial counts with truncated: true. For a single total with no breakdown use search_work_orders with countOnly.`,
     inputSchema: CountInputSchema,
-    outputSchema: GroupCountsSchema.shape,
+    outputSchema: GroupCountsSchema,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   async ({ groupBy, ...filters }) => {
@@ -232,7 +232,7 @@ For the work order's note history, use get_work_order_notes separately — notes
 
 ${UNTRUSTED}`,
     inputSchema: GetInputSchema,
-    outputSchema: CompactWorkOrderSchema.shape,
+    outputSchema: CompactWorkOrderSchema,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   async ({ workOrderId }) => {
@@ -255,7 +255,7 @@ Returns: { count: number, notes: [{ id, number, text, createdBy, createdDate }] 
 
 ${UNTRUSTED}`,
     inputSchema: GetInputSchema,
-    outputSchema: NotesOutputSchema.shape,
+    outputSchema: NotesOutputSchema,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   async ({ workOrderId }) => {
@@ -276,7 +276,7 @@ Returns: { count: number, totalCount: number, truncated: boolean, assets: [{ id,
 
 totalCount is the work order's real asset count; truncated is true if there were more assets than the ${ASSET_CAP}-item cap returned. Descriptive fields (tag/manufacturer/modelNo/serialNo/trade/type) are frequently null -- asset records aren't always fully filled out.`,
     inputSchema: GetInputSchema,
-    outputSchema: AssetsOutputSchema.shape,
+    outputSchema: AssetsOutputSchema,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   async ({ workOrderId }) => {
@@ -303,7 +303,7 @@ If the API throttles the notes request (~20 requests/min), notes is null and not
 
 ${UNTRUSTED}`,
     inputSchema: GetInputSchema,
-    outputSchema: WorkOrderContextSchema.shape,
+    outputSchema: WorkOrderContextSchema,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   async ({ workOrderId }) => {
@@ -320,7 +320,7 @@ server.registerTool(
 
 Returns: { count: number, activities: [{ id, timeIn, timeOut, technician, resolutionCode, workType, techsCount }] }, oldest first.`,
     inputSchema: GetInputSchema,
-    outputSchema: ActivitiesOutputSchema.shape,
+    outputSchema: ActivitiesOutputSchema,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   async ({ workOrderId }) => {
@@ -359,7 +359,7 @@ Use this to resolve a location name (e.g. "Main Street Store") to the locationId
 
 Returns: { count: number, locations: [{ id, name, storeId, address, city, state, zip, phone, contact, status }] }`,
     inputSchema: SearchLocationsInputSchema,
-    outputSchema: LocationsOutputSchema.shape,
+    outputSchema: LocationsOutputSchema,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   async (params) => {
@@ -392,7 +392,7 @@ Use this to discover the exact trade string search_work_orders' \`trade\`/\`cate
 
 Returns: { count: number, trades: [{ id, name }] }`,
     inputSchema: SearchTradesInputSchema,
-    outputSchema: TradesOutputSchema.shape,
+    outputSchema: TradesOutputSchema,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   async (params) => {

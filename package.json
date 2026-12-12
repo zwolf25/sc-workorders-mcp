@@ -9,7 +9,11 @@
     "type": "git",
     "url": "git+https://github.com/zwolf25/sc-workorders-mcp.git"
   },
-  "keywords": ["mcp", "model-context-protocol", "servicechannel"],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "servicechannel"
+  ],
   "type": "module",
   "main": "dist/src/index.js",
   "scripts": {
@@ -26,11 +30,12 @@
     "node": ">=20.6"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server": "^2.5.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/client": "^2.5.0",
     "@types/node": "^22.10.0",
     "eslint": "^10.10.0",
     "prettier": "^3.9.7",

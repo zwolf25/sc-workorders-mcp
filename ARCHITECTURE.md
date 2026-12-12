@@ -145,7 +145,7 @@ The response reports `other = totalCount - sum(groups)` so nothing is silently d
 
 ```
 sc-workorders-mcp/
-├── package.json          # deps: @modelcontextprotocol/sdk, zod. No axios — native fetch (Node 20+) is enough.
+├── package.json          # deps: @modelcontextprotocol/server (v2), zod; dev: @modelcontextprotocol/client. No axios — native fetch (Node 20+) is enough.
 ├── tsconfig.json          # rootDir "." so it compiles src/, test.ts, and unit.test.ts together
 ├── eslint.config.js       # ESLint 10 flat config, typescript-eslint recommended + one override (see Design decisions)
 ├── .prettierrc.json       # printWidth 120, not the 80 default — see Design decisions
@@ -229,7 +229,7 @@ Writes/mutations of any kind, multi-tenant support, a policy/approval engine, an
 ## How to rebuild this from scratch
 
 1. **Get sandbox credentials provisioned in the target environment itself** (see the OAuth quirk above) — this is the step most likely to eat time.
-2. `npm init`, add `@modelcontextprotocol/sdk` and `zod` as dependencies, TypeScript + `@types/node` as dev dependencies. Target Node ≥20.6 for built-in `fetch` and `--env-file`.
+2. `npm init`, add `@modelcontextprotocol/server` and `zod` as dependencies, TypeScript + `@types/node` as dev dependencies. Target Node ≥20.6 for built-in `fetch` and `--env-file`.
 3. Write a token-cache + `apiFetch` wrapper first, in isolation, and prove it against the real API with a throwaway script before touching MCP at all — auth quirks (redirects instead of errors, sandbox-vs-prod client scoping) are much easier to debug outside the MCP protocol layer.
 4. Once raw API access works, build one Zod-validated MCP tool end to end (schema → filter builder → API call → response shaping → `registerTool`), verify it live, then repeat for the next tool.
 5. Write one smoke test (`test.ts`) that hits the live API with no mocking — for an integration this thin, a mocked test would mostly test the mock. Once the pure logic (filter/orderby builders, response mappers) is non-trivial enough to be worth checking in CI, split those into a separate no-credentials `unit.test.ts` rather than trying to make the live test CI-safe.

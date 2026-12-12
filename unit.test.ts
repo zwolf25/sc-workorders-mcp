@@ -249,8 +249,8 @@ console.log("PASS: toolMetric");
 
 // Strict inputs: a misspelled filter must be rejected, not silently dropped (broader results).
 {
-  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
-  const { StdioClientTransport } = await import("@modelcontextprotocol/sdk/client/stdio.js");
+  const { Client } = await import("@modelcontextprotocol/client");
+  const { StdioClientTransport } = await import("@modelcontextprotocol/client/stdio");
   const client = new Client({ name: "unit", version: "0" });
   await client.connect(
     new StdioClientTransport({
