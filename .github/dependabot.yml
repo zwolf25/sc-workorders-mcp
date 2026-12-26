@@ -11,7 +11,7 @@ updates:
       # typescript-eslint peer range excludes TS 7; revisit when it supports it
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
-      # types must track the minimum runtime (Node 20), not latest Node
+      # types must track the minimum runtime (Node 22), not latest Node
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
