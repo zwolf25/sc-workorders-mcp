@@ -27,7 +27,7 @@
     "format:check": "prettier --check ."
   },
   "engines": {
-    "node": ">=20.6"
+    "node": ">=22"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",
