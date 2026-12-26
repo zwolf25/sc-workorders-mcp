@@ -185,10 +185,10 @@ async function main() {
   // The sandbox re-syncs weekly, so this fixture can vanish; skip on 404 only, so real failures still fail.
   let notesData: { value?: unknown[] } | null = null;
   try {
-    notesData = await apiFetch(`/v3/odata/workorders(372905692)/notes`, { $select: NOTE_SELECT });
+    notesData = await apiFetch(`/v3/odata/workorders(374188704)/notes`, { $select: NOTE_SELECT });
   } catch (err) {
     if (!(err instanceof Error && err.message.startsWith("Not found"))) throw err;
-    console.log("SKIP: get_work_order_notes(372905692) fixture gone from sandbox; replace the ID in test.ts");
+    console.log("SKIP: get_work_order_notes(374188704) fixture gone from sandbox; replace the ID in test.ts");
   }
   if (notesData) {
     const notesLatency = Date.now() - t8;
@@ -198,7 +198,7 @@ async function main() {
       notes.every((n: { text: string; createdBy: string }) => n.text && n.createdBy),
       "every note should have non-empty text and createdBy",
     );
-    console.log(`PASS: get_work_order_notes(372905692) returned ${notes.length} notes (${notesLatency}ms)`);
+    console.log(`PASS: get_work_order_notes(374188704) returned ${notes.length} notes (${notesLatency}ms)`);
   }
 
   const t9 = Date.now();
